@@ -29,7 +29,7 @@
   // ------------------------------------------------------------------ état et enregistrement
   function etatVide() {
     return {
-      app: APP_ID, version: 1, cree: maintenant(), maj: null, dernierEvt: null,
+      app: APP_ID, version: 2, cree: maintenant(), maj: null, dernierEvt: null,
       eleve: { prenom: '', classe: '' },
       m1: { rep: {}, fini: false, indices: 0, debut: null, fin: null },
       m2: { places: {}, premier: {}, ordre: { seq: [], essais: 0, premierOk: null, ok: false }, fini: false, debut: null, fin: null },
@@ -55,19 +55,51 @@
     return obj;
   }
 
+  // Sceau d’intégrité : empreinte du travail recalculée à chaque enregistrement. Une sauvegarde
+  // (navigateur ou fichier .json) retouchée à la main n’a plus le bon sceau : le bilan l’affiche.
+  // Ce n’est pas de la cryptographie (tout le code est lisible), mais cela suffit contre les
+  // retouches faites dans l’inspecteur ou dans le fichier.
+  var GRAIN = [115, 108, 99, 53, 101, 45, 55, 113, 51, 107, 120, 57].map(function (c) { return String.fromCharCode(c); }).join('');
+  function empreinte(txt) { // cyrb53
+    var h1 = 0xdeadbeef ^ 53, h2 = 0x41c6ce57 ^ 53;
+    for (var i = 0; i < txt.length; i++) {
+      var c = txt.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  function sceller(o) {
+    var copie = {};
+    Object.keys(o).forEach(function (k) { if (k !== 'sceau') copie[k] = o[k]; });
+    return empreinte(GRAIN + JSON.stringify(copie) + GRAIN);
+  }
+  function sceauValide(o) { return typeof o.sceau === 'string' && o.sceau === sceller(o); }
+  function marquerAltere(source) {
+    if (etat.altere) return;
+    etat.altere = { date: maintenant(), source: source };
+    trace('APP', 'alteration_detectee', source);
+  }
+
   var stockageOk = true;
+  var altereAuChargement = false;
   function charger() {
     try {
       var t = localStorage.getItem(CLE);
       if (!t) return null;
       var o = JSON.parse(t);
-      return (o && o.app === APP_ID) ? completer(etatVide(), o) : null;
+      if (!o || o.app !== APP_ID) return null;
+      altereAuChargement = !sceauValide(o);
+      return completer(etatVide(), o);
     } catch (e) { return null; }
   }
   var etat = charger() || etatVide();
+  if (altereAuChargement) { marquerAltere('navigateur'); sauver(); }
 
   function sauver() {
     etat.maj = maintenant();
+    etat.sceau = sceller(etat);
     try { localStorage.setItem(CLE, JSON.stringify(etat)); stockageOk = true; } catch (e) { stockageOk = false; }
     afficherStatut();
     majNav();
@@ -129,10 +161,13 @@
       try { o = JSON.parse(lecteur.result); } catch (e) { o = null; }
       if (!o || o.app !== APP_ID) { toast('Ce fichier n’est pas une sauvegarde de « Sous le capot ».', true); return; }
       if (aDuTravail() && !window.confirm('Remplacer le travail présent sur cet ordinateur par celui du fichier ?')) return;
+      var fichierAltere = !sceauValide(o);
       etat = completer(etatVide(), o);
       trace('APP', 'reprise_fichier');
+      if (fichierAltere) marquerAltere('fichier');
       sauver();
-      toast('Sauvegarde chargée. Content de te revoir, ' + etat.eleve.prenom + ' !');
+      if (fichierAltere) toast('Ce fichier a été modifié en dehors du site : ce sera indiqué sur ton bilan.', true);
+      else toast('Sauvegarde chargée. Content de te revoir, ' + etat.eleve.prenom + ' !');
       if (location.hash === '#accueil' || !location.hash) route(); else location.hash = '#accueil';
     };
     lecteur.onerror = function () { toast('Impossible de lire ce fichier.', true); };
@@ -1279,12 +1314,29 @@
   function vueBilan() {
     trace('APP', 'bilan_vu');
     sauver();
+    dessinerBilan();
+    // Protection contre les retouches dans l’inspecteur : toute modification du bilan qui ne vient
+    // pas du site le fait redessiner à partir du travail enregistré (et laisse une trace).
+    var gardien = new MutationObserver(function () {
+      gardien.disconnect();
+      trace('APP', 'bilan_retouche');
+      sauver();
+      dessinerBilan();
+      surveiller();
+    });
+    function surveiller() { gardien.observe(vue, { childList: true, subtree: true, characterData: true, attributes: true }); }
+    function avantImpression() { gardien.disconnect(); dessinerBilan(); surveiller(); }
+    surveiller();
+    window.addEventListener('beforeprint', avantImpression);
+    arrets.push(function () { gardien.disconnect(); window.removeEventListener('beforeprint', avantImpression); });
+  }
+  function dessinerBilan() {
     var R = calculerReperes();
     var d = new Date();
     var lignesReperes = Object.keys(D.reperes).map(function (code) {
       var r = R[code], nv = niveau(r);
       var pastille = nv
-        ? '<span class="niveau" style="background:' + NIVEAUX[nv].coul + '">' + NIVEAUX[nv].nom + '</span>'
+        ? '<span class="niveau" style="background:' + NIVEAUX[nv].coul + ' !important">' + NIVEAUX[nv].nom + '</span>'
         : '<span class="niveau vide">Pas encore assez de réponses</span>';
       return '<tr><td class="code">5e-' + code + '</td><td>' + esc(D.reperes[code]) + '</td><td class="nb">' + r.ok + ' / ' + r.n + (r.n < r.tot ? ' <small>(' + r.tot + ' prévues)</small>' : '') + '</td><td>' + pastille + '</td></tr>';
     }).join('');
@@ -1304,6 +1356,9 @@
         '<div class="bilan-tete"><div><p class="surtitre">Sous le capot · Technologie 5e</p><h1>Bilan de ' + esc(etat.eleve.prenom) + '</h1>' +
         '<p class="bilan-meta">' + (etat.eleve.classe ? 'Classe ' + esc(etat.eleve.classe) + ' · ' : '') + 'le ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ' à ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</p></div>' +
         '<div class="bilan-actions"><button type="button" class="btn btn-plein" id="imprimer">Imprimer / PDF</button><button type="button" class="btn" id="b-telecharger">Télécharger ma sauvegarde</button></div></div>' +
+        (etat.altere ? '<div class="alerte-alteration" role="alert" style="display:block !important;visibility:visible !important;opacity:1 !important">' +
+          '<b>Attention : ce travail a été modifié en dehors du site</b> (' + (etat.altere.source === 'fichier' ? 'fichier de sauvegarde' : 'données du navigateur') +
+          ', détecté le ' + new Date(etat.altere.date).toLocaleDateString('fr-FR') + '). Les résultats ci-dessous ne sont pas fiables.</div>' : '') +
         '<h2>Mes missions</h2>' +
         '<table class="tableau"><thead><tr><th>Mission</th><th>État</th><th>Réussi du 1er coup</th><th>Détail</th><th>Temps</th></tr></thead><tbody>' +
           ligneMission(1, m1p, D.m1.cartes.length, etat.m1.indices + ' indice' + (etat.m1.indices > 1 ? 's' : '') + ' utilisé' + (etat.m1.indices > 1 ? 's' : '')) +
@@ -1321,8 +1376,11 @@
     $('#b-telecharger').addEventListener('click', telecharger);
   }
 
-  // Accès pour les tests automatiques (outils/tester.js)
-  window.SLC = { etat: function () { return etat; }, calculerReperes: calculerReperes, niveau: niveau };
+  // Accès pour les tests automatiques (outils/tester.js) seulement : jamais exposé aux élèves,
+  // sinon la console permettrait de modifier le travail sans casser le sceau.
+  if (window.SLC_RAPIDE !== undefined) {
+    window.SLC = { etat: function () { return JSON.parse(JSON.stringify(etat)); }, calculerReperes: calculerReperes, niveau: niveau };
+  }
 
   route();
 })();

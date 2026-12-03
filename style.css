@@ -461,6 +461,8 @@ select:focus { outline: none; border-color: var(--lime); }
 .niveau { display: inline-block; padding: 5px 12px; border-radius: 99px; color: #1B1F2A; font-weight: 800; font-size: 13px; white-space: nowrap; }
 .niveau.vide { background: rgba(255,255,255,.08); color: var(--doux); }
 .note { color: var(--doux); font-size: 14px; }
+.alerte-alteration { margin: 20px 0 4px; padding: 14px 18px; border-radius: 14px; border: 2px solid #E06666; background: rgba(224, 102, 102, .16); color: #FFD6D6; line-height: 1.45; }
+.alerte-alteration b { color: #fff; }
 .rendre { margin-top: 24px; }
 .rendre h3 { font-size: 16px; color: var(--lime); }
 .rendre ol { margin: 10px 0 0; padding-left: 22px; }
@@ -523,4 +525,6 @@ select:focus { outline: none; border-color: var(--lime); }
   .tag { border: 1px solid #999; color: #111; background: none; }
   .niveau { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .niveau.vide { color: #555; border: 1px solid #bbb; }
+  .alerte-alteration { background: #F4CCCC; border-color: #CC0000; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .alerte-alteration b { color: #900; }
 }
