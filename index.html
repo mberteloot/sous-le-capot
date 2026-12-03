@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sous le capot — capteurs, actionneurs et chaînes</title>
+  <meta name="description" content="Trois missions pour découvrir comment les objets high-tech perçoivent, décident et agissent. Technologie 5e.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="fond" aria-hidden="true"><div class="halo h1"></div><div class="halo h2"></div><div class="halo h3"></div></div>
+
+  <header class="barre">
+    <a class="logo" href="#accueil" aria-label="Accueil">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="10" class="logo-fond"/><path d="M11 25l6-10 6 10 6-10" class="logo-onde"/><circle cx="29" cy="15" r="2.6" class="logo-point"/></svg>
+      <span>SOUS<b>LE</b>CAPOT</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#m1" data-v="m1"><i></i>Mission 1</a>
+      <a href="#m2" data-v="m2"><i></i>Mission 2</a>
+      <a href="#m3" data-v="m3"><i></i>Mission 3</a>
+      <a href="#bilan" data-v="bilan">Mon bilan</a>
+    </nav>
+    <div class="barre-droite">
+      <span class="statut" id="statut" title="Enregistrement automatique dans ce navigateur"></span>
+      <button class="btn btn-mini" id="btn-telecharger" type="button" title="Télécharger un fichier de sauvegarde de ton travail">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg><span>Sauvegarder</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="vue" class="vue"></main>
+
+  <footer class="pied">
+    Technologie 5e · Ce site n’envoie rien sur Internet : ton travail reste dans ce navigateur et dans les fichiers que tu télécharges.
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="fichier" accept=".json,application/json" hidden>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
